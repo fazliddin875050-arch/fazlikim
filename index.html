@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="uz-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FazliKIM</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e6b78">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+/* VOICE: clinical, calm, exact — a bedside calculator.
+   IDEA: a blood-gas analyser printout read beside an acid-base nomogram.
+   PICTURE: dark panel with the diagnosis line, a PaCO2-HCO3 map with pH isopleths and the patient's point.
+   COLOUR and TYPE: deep teal ground, white paper, red for acid, blue for base, amber for caution; tizim shrifti (tez yuklanish uchun).
+   LAYOUT: inputs left, analysis right; stacks under 860px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1420);--ink:light-dark(#0f1a2a,#e8eef7);--mut:light-dark(#566275,#9aa8bb);
+--line:light-dark(#d9e0ea,#26344a);--field:light-dark(#f4f7fb,#152033);
+--blue:light-dark(#0e6b78,#3fb6c4);--mon:#08111d;--monInk:#e9f1ff;--cy:#4fd6e8;--gr:#5fe08a;--am:#ffc24a;--rd:#ff5b5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff;padding:clamp(22px,3vw,40px) max(5vw,16px)}
+header h1{margin:0;font-size:clamp(28px,4vw,42px);line-height:1.08;text-wrap:balance;font-weight:700}
+header p{margin:8px 0 0;max-width:68ch;opacity:.92}
+.hd{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:center}
+.au{margin:0;display:flex;gap:14px;align-items:center;max-width:340px}
+.au img{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.85);flex:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.au figcaption{display:grid;gap:2px;font-size:14px;line-height:1.35}.au b{font-size:15px}.au span{opacity:.9}
+@media(max-width:860px){.hd{grid-template-columns:minmax(0,1fr)}.au img{width:72px;height:72px}}
+.band{padding:clamp(20px,3vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(18px,3vw,40px);align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:20px;margin:0 0 12px;line-height:1.2}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 14px}
+legend{font-weight:600;padding:0 6px}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+label{display:block;font-size:14px;color:var(--mut)}
+label span{white-space:nowrap}#vt-l,#rr-l,#pl-l{white-space:normal}
+input,select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);margin-top:3px}
+input:focus,select:focus,button:focus{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:1px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--blue)}
+.mon{background:var(--mon);color:var(--monInk);border-radius:14px;padding:clamp(14px,2vw,22px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+@media(min-width:861px){.mon{position:sticky;top:16px}}
+.vals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+@media(max-width:520px){.vals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.v{border:1px solid #1f3048;border-radius:10px;padding:8px 10px}
+.v small{display:block;font-size:13px;color:#9fb2cc}
+.v b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;font-weight:600;white-space:nowrap}
+.v em{font-style:normal;font-size:13px;color:#9fb2cc}
+.ok{color:var(--gr)}.warn{color:var(--am)}.bad{color:var(--rd)}.cy{color:var(--cy)}
+.recs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.recs li{border-left:4px solid var(--gr);background:#0f1b2b;border-radius:6px;padding:10px 12px}
+.recs li.w{border-color:var(--am)}.recs li.r{border-color:var(--rd)}
+.recs li b{display:block}
+.recs li span{font-size:14px;color:#c3d1e4}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid #1f3048;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:#9fb2cc;font-weight:500;font-size:13px}
+td.ch{color:var(--cy);font-weight:600}
+.hide{display:none!important}
+.note{font-size:13px;color:var(--mut);max-width:80ch}
+.mon h2{color:#fff}
+.sub{margin:16px 0 8px;font-size:15px;color:#9fb2cc;font-weight:600}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.tbl{overflow-x:auto}
+.ard td,.ard th{color:var(--ink);border-color:var(--line);text-align:center}
+.ard tr.cur td{background:color-mix(in srgb,var(--blue) 18%,transparent);font-weight:700}
+.tabs{display:flex;gap:8px;padding:16px max(5vw,16px,calc((100% - 1240px)/2)) 0;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+.tabs .lnk{border-color:transparent;text-decoration:underline}
+.tabs button[aria-selected=true]{background:var(--blue);color:#fff}
+.dx{margin:0 0 6px}.dx th{text-align:left;color:#9fb2cc;font-weight:500;width:38%;vertical-align:top}.dx td{text-align:left}
+.cz{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start}
+.mon .cz{border-color:#1f3048;background:#0f1b2b}
+.cz.lk{border-color:var(--am);box-shadow:inset 4px 0 0 var(--am)}
+.cz details{margin:0}.cz summary{min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cz p{margin:6px 0;font-size:15px}.mon .cz p{color:#c3d1e4}
+.ck{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;white-space:nowrap}
+.ck input{width:20px;min-height:20px;margin:0}
+.tg{font-size:12px;font-weight:500;border:1px solid currentColor;border-radius:99px;padding:0 8px;color:var(--mut)}
+.mon .tg{color:#9fb2cc}
+.mon .ck{color:#c3d1e4}
+.cz summary::after{content:'batafsil';margin-left:auto;font-size:13px;color:var(--blue);font-weight:500}.cz details[open] summary::after{content:'yopish'}
+.mon .cz summary::after{color:var(--cy)}
+.cz summary::-webkit-details-marker{display:none}.cz summary{list-style:none}
+#cat-list h3{font-size:17px;margin:20px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.chip{background:#1f3048;border-radius:99px;padding:3px 10px;font-size:14px}
+small.h{display:block;font-size:13px;color:var(--mut);margin-top:3px;line-height:1.35}.rq{color:#d33;font-style:normal}
+.miss{border:1px dashed #2c4060;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:14px;color:#c3d1e4}.miss b{color:#fff}.miss ul{margin:4px 0 0;padding-left:18px}
+.gl{columns:2 320px;column-gap:32px;padding-left:0;list-style:none}.gl li{break-inside:avoid;margin:0 0 6px;font-size:15px}
+.md{border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin:10px 0}.md summary{min-height:48px;display:flex;align-items:center;font-weight:600;font-size:17px;cursor:pointer}
+.md dl{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:6px 16px;margin:0 0 14px}.md dt{font-weight:600;color:var(--mut)}.md dd{margin:0}
+@media(max-width:600px){.md dl{grid-template-columns:minmax(0,1fr)}.md dd{margin-bottom:6px}}
+.hide2{display:none!important}
+.note2{font-size:13px;color:#9fb2cc}
+.dope{list-style:none;padding:0;margin:0;display:grid;gap:6px}.dope li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;align-items:start}
+.dope b.l{font-size:22px;color:var(--cy);line-height:1.2}.dope span{font-size:14px;color:#c3d1e4}
+@media(prefers-reduced-motion:no-preference){.recs li{animation:in .25s ease both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+
+.cz ul{margin:6px 0 0;padding-left:18px}.cz li{margin:3px 0;font-size:15px}.mon .cz li{color:#c3d1e4}.cz{display:block}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#mapfig{margin:12px 0 4px}
+.dx td b.bad{color:var(--rd)}.dx td b.warn{color:var(--am)}.dx td b.ok{color:var(--gr)}
+.steps li{margin:4px 0}
+.qa{border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2vw,22px)}
+.qa h2{margin-top:0}.chipq{font-weight:500;font-size:15px}
+#qlog{display:grid;gap:10px;margin:8px 0 12px}
+.qm{max-width:85%;border-radius:12px;padding:10px 14px}.qm p{margin:0;white-space:pre-wrap}
+.qm.u{justify-self:end;background:var(--blue);color:#fff}.qm.a{justify-self:start;background:var(--field);border:1px solid var(--line)}
+.qf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.qf textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);resize:vertical;min-height:52px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:600px){.qm{max-width:100%}.qf{grid-template-columns:minmax(0,1fr)}}
+.iup{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--field)}
+.iup b{display:block}.fbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--blue);color:var(--blue);font-weight:600;cursor:pointer;font-size:16px}
+.fbtn input{position:absolute;width:1px;height:1px;opacity:0}.fbtn:focus-within{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent)}
+#iprev{max-width:140px;max-height:160px;border-radius:8px;border:1px solid var(--line);object-fit:contain;background:#fff}
+#istat.okm{color:light-dark(#1b6e3a,#5fe08a)}#istat.badm{color:light-dark(#b3261e,#ff8a80)}
+input.fromimg{outline:3px solid #ffc24a;outline-offset:0}
+@media(max-width:600px){.iup{grid-template-columns:minmax(0,1fr)}}
+button:disabled{opacity:.45;cursor:not-allowed}
+#gate{position:fixed;inset:0;z-index:999;background:var(--bg);overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
+#gate[hidden]{display:none}.gbox{max-width:520px;margin:0 auto;display:grid;gap:12px}.gbox img{border-radius:14px}
+.gbox h2{margin:0;font-size:26px}.gstep{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.gcode{font-size:28px;font-weight:700;letter-spacing:.06em;color:var(--blue);font-variant-numeric:tabular-nums}
+.gbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none}
+#gact{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
+.gnote{font-size:14px;color:var(--mut);margin:0}.gnote.bad{color:#c62828}.gnote.ok{color:#1b6e3a}
+body.locked{overflow:hidden}
+</style>
+</head>
+<body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gt"><div class="gbox">
+<img src="icon-192.png" alt="" width="64" height="64">
+<h2 id="gt">FazliKIM: faollashtirish</h2>
+<p>Dastur muallif ruxsati bilan ishlaydi. Bu telefonda birinchi marta ochilganda bir martalik faollashtirish kerak — keyin dastur internetsiz ham ishlayveradi.</p>
+<div class="gstep"><b>1. Qurilma kodingiz</b><div class="gcode" id="gdev">…</div>
+<label>Ismingiz va ish joyingiz (soʻrov uchun)<input id="gname" type="text" placeholder="Masalan: Karimov A., 3-kurs talabasi"></label>
+<div class="btns"><a class="gbtn" id="gtg" href="#" target="_blank" rel="noopener">Telegram orqali soʻrov yuborish</a><button type="button" class="ghost" id="gcopy">Kodni nusxalash</button></div>
+<p class="gnote" id="gauth"></p></div>
+<div class="gstep"><b>2. Muallif yuborgan faollashtirish kodi</b>
+<textarea id="gact" rows="3" placeholder="Kodni shu yerga qoʻying"></textarea>
+<button type="button" id="gok">Faollashtirish</button><p class="gnote" id="gst" aria-live="polite"></p></div>
+</div></div>
+<header><div class="hd">
+<div><h1>FazliKIM: kislota-ishqor muvozanatini tahlil qilish va korreksiya yordamchisi</h1>
+<p>Qon gazi va elektrolitlar boʻyicha buzilish turini, kompensatsiyani, anion oraliq, delta nisbat va osmolyar oraliqni aniqlaydi, sabablarini koʻrsatadi va dozalari bilan korreksiya rejasini beradi.</p></div>
+<figure class="au"><img alt="Toʻrayev Fazliddin Sadriddinovich" width="96" height="96" src="data:image/jpeg;base64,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"><figcaption><b>Muallif: Toʻrayev Fazliddin Sadriddinovich</b><span>Anesteziolog-reanimatolog, PhD, dotsent v.b.</span><span>Osiyo xalqaro universiteti</span></figcaption></figure>
+</div></header>
+<nav class="tabs" role="tablist"><button type="button" id="t-an" role="tab" aria-selected="true">Tahlil</button><button type="button" id="t-ref" role="tab" aria-selected="false">Maʼlumotnoma</button><button type="button" id="t-qa">Savol berish</button><button type="button" id="t-gl" class="lnk">Qisqartmalar</button></nav>
+
+<div id="v-an">
+<div class="band"><div class="wrap">
+<form id="f" autocomplete="off">
+<fieldset><legend>Bemor</legend><div class="g">
+<label style="grid-column:1/-1">Yosh guruhi<select id="age"><option value="adult">Katta yoshli</option><option value="child">Bola (1 oylikdan 18 yoshgacha)</option><option value="neo">Chaqaloq (1 oygacha)</option></select></label>
+<label>Tana vazni, <span>kg</span> <i class="rq">*</i><input id="wt" type="text" inputmode="decimal" step="0.1"><small class="h">Dozalarni hisoblash uchun</small></label>
+<label>Tana suvi ulushi<select id="tbw"><option value="0.6">Erkak, bola — 0,6</option><option value="0.5">Ayol yoki keksa erkak — 0,5</option><option value="0.45">Keksa ayol — 0,45</option><option value="0.7">Chaqaloq — 0,7</option></select><small class="h">Erkin suv defitsiti va natriy korreksiyasi uchun</small></label>
+<label>Respirator buzilish davomiyligi<select id="dur"><option value="u">Nomaʼlum</option><option value="a">Oʻtkir (&lt; 3 kun)</option><option value="c">Surunkali (≥ 3 kun)</option></select><small class="h">Kompensatsiyani baholash uchun</small></label>
+</div></fieldset>
+<fieldset><legend>Qon gazi</legend>
+<div class="iup"><div><b>KShS natijasini rasmdan kiritish</b><p class="note" id="istat">Tekshirilmoqda…</p>
+<div class="btns"><label class="fbtn"><input type="file" id="ifile" accept="image/*">Rasm tanlash</label><button type="button" id="iread" disabled>Rasmni oʻqish</button></div></div>
+<img id="iprev" alt="Tanlangan KShS natijasi" hidden></div>
+<div class="g">
+<label>pH <i class="rq">*</i><input id="ph" type="text" inputmode="decimal" step="0.01"><small class="h">Arterial qon kislotaliligi</small></label>
+<label>PaCO₂ <i class="rq">*</i><input id="pc" type="text" inputmode="decimal" step="0.1"><small class="h">Arterial qondagi CO₂ bosimi</small></label>
+<label>PaCO₂ birligi<select id="pcu"><option value="mm">mm sim. ust.</option><option value="kpa">kPa</option></select><small class="h">Analizator koʻrsatgan birlik</small></label>
+<label>HCO₃⁻, <span>mmol/l</span><input id="hco3" type="text" inputmode="decimal" step="0.1"><small class="h">Bikarbonat (kiritilmasa hisoblanadi)</small></label>
+<label>PaO₂, <span>mm sim. ust.</span><input id="po2" type="text" inputmode="decimal"><small class="h">Oksigenatsiyani baholash uchun (ixtiyoriy)</small></label>
+<label>FiO₂<input id="fio2" type="text" inputmode="decimal"><small class="h">0,35 yoki 35% (ixtiyoriy)</small></label>
+<label>BE, <span>mmol/l</span><input id="be" type="text" inputmode="decimal" step="0.1"><small class="h">Asos ortiqchasi yoki tanqisligi (ixtiyoriy)</small></label>
+</div></fieldset>
+<fieldset><legend>Elektrolitlar va metabolitlar</legend><div class="g">
+<label>Na⁺, <span>mmol/l</span><input id="na" type="text" inputmode="decimal" step="0.1"><small class="h">Natriy (ixtiyoriy)</small></label>
+<label>K⁺, <span>mmol/l</span><input id="k" type="text" inputmode="decimal" step="0.1"><small class="h">Kaliy (ixtiyoriy)</small></label>
+<label>Cl⁻, <span>mmol/l</span><input id="cl" type="text" inputmode="decimal" step="0.1"><small class="h">Xlor (ixtiyoriy)</small></label>
+<label>Albumin, <span>g/l</span><input id="alb" type="text" inputmode="decimal" step="0.1"><small class="h">Anion oraliqni toʻgʻrilash uchun (ixtiyoriy)</small></label>
+<label>Laktat, <span>mmol/l</span><input id="lac" type="text" inputmode="decimal" step="0.1"><small class="h">Ixtiyoriy</small></label>
+<label>Glyukoza, <span>mmol/l</span><input id="glu" type="text" inputmode="decimal" step="0.1"><small class="h">Ixtiyoriy</small></label>
+<label>Mochevina, <span>mmol/l</span><input id="urea" type="text" inputmode="decimal" step="0.1"><small class="h">Ixtiyoriy</small></label>
+<label>Ketonlar (β-OMK), <span>mmol/l</span><input id="ket" type="text" inputmode="decimal" step="0.1"><small class="h">Beta-gidroksimoy kislota (ixtiyoriy)</small></label>
+<label>Oʻlchangan osmolyallik, <span>mOsm/kg</span><input id="osm" type="text" inputmode="decimal"><small class="h">Osmolyar oraliq uchun (ixtiyoriy)</small></label>
+<label>Ionlangan Ca²⁺, <span>mmol/l</span><input id="ica" type="text" inputmode="decimal" step="0.01"><small class="h">Bikarbonat berishdan oldin (ixtiyoriy)</small></label>
+</div></fieldset>
+<fieldset><legend>Siydik (ixtiyoriy)</legend><div class="g">
+<label>Siydik Na⁺, <span>mmol/l</span><input id="una" type="text" inputmode="decimal"></label>
+<label>Siydik K⁺, <span>mmol/l</span><input id="uk" type="text" inputmode="decimal"></label>
+<label>Siydik Cl⁻, <span>mmol/l</span><input id="ucl" type="text" inputmode="decimal"><small class="h">Metabolik alkalozda muhim</small></label>
+</div></fieldset>
+<fieldset><legend>SUV da boʻlsa (ixtiyoriy)</legend><div class="g">
+<label>Nafas chastotasi, <span>/min</span><input id="rr" type="text" inputmode="decimal"><small class="h">Yangi chastotani hisoblash uchun</small></label>
+<label>Maqsadli PaCO₂, <span>mm sim. ust.</span><input id="tpc" type="text" inputmode="decimal"><small class="h">Kiritilmasa dastur oʻzi tanlaydi</small></label>
+</div></fieldset>
+<div class="sub" style="color:var(--mut)">Namuna holatlar</div>
+<div class="btns" id="presets" style="margin-bottom:12px">
+<button type="button" class="ghost" data-p="dka">Diabetik ketoatsidoz</button>
+<button type="button" class="ghost" data-p="sep">Septik shok</button>
+<button type="button" class="ghost" data-p="vom">Qusish</button>
+<button type="button" class="ghost" data-p="copd">SOʻOK</button>
+<button type="button" class="ghost" data-p="ncl">0,9% NaCl dan keyin</button>
+<button type="button" class="ghost" data-p="asa">Salitsilat</button>
+<button type="button" class="ghost" data-p="neo">Chaqaloq</button></div>
+<div class="btns"><button type="button" id="copy">Natijani nusxalash</button><button type="button" class="ghost" id="reset">Tozalash</button></div>
+<p class="note" id="copied" aria-live="polite"></p>
+<p class="note"><i class="rq">*</i> — majburiy maydonlar. Natija analizator chegarasidan tashqari boʻlsa, belgisi bilan yozing: <b>&gt;140</b> yoki <b>&lt;0,5</b>. Qolganlari ixtiyoriy: qancha koʻp kiritilsa, tahlil shuncha toʻliq boʻladi.</p>
+</form>
+<section class="mon" aria-live="polite">
+<h2>Tahlil</h2>
+<div id="dx"></div>
+<div class="fig" id="mapfig"><svg id="map" role="img" aria-label="Kislota-ishqor xaritasi"></svg></div>
+<p class="note2">Xarita: gorizontal — PaCO₂, vertikal — HCO₃⁻, chiziqlar — teng pH. Toʻq kvadrat — normal sohasi, nuqta — bemor.</p>
+<div class="vals" id="vals"></div>
+<div id="miss"></div>
+<div class="sub">Korreksiya rejasi</div>
+<ul class="recs" id="recs"></ul>
+<div class="sub">Ehtimoliy sabablar</div>
+<div id="causes"></div>
+</section>
+</div></div>
+<div class="band" id="qa" style="padding-top:0"><div style="max-width:1240px;margin:0 auto">
+<section class="qa">
+<h2>Savol bering</h2>
+<p class="note" id="qmode">Yuklanmoqda…</p>
+<div id="qchips" class="btns" style="margin-bottom:10px">
+<button type="button" class="ghost chipq" data-q="Bu bemorda nima uchun shunday xulosa chiqdi?">Nima uchun shunday xulosa?</button>
+<button type="button" class="ghost chipq" data-q="Nisbiy respirator atsidoz nima?">Nisbiy respirator atsidoz nima?</button>
+<button type="button" class="ghost chipq" data-q="Bu bemorga bikarbonat kerakmi?">Bikarbonat kerakmi?</button>
+<button type="button" class="ghost chipq" data-q="Anion oraliq nima va qanday hisoblanadi?">Anion oraliq nima?</button>
+</div>
+<div id="qlog" aria-live="polite"></div>
+<form id="qform" class="qf"><label for="qin" class="vh">Savolingiz</label><textarea id="qin" rows="2" placeholder="Savolingizni yozing: oʻzbek yoki rus tilida"></textarea><button type="submit" id="qgo">Yuborish</button></form>
+</section></div></div>
+</div>
+
+<div id="v-ref" hidden><div class="band"><div style="max-width:1240px;margin:0 auto" id="refbox"></div></div></div>
+
+<div class="band" style="padding-top:0"><div style="max-width:1240px;margin:0 auto">
+<details id="gloss"><summary>Qisqartmalar lugʻati</summary><ul class="gl" id="glist"></ul></details>
+<details><summary>Dastur qanday formulalarga tayanadi</summary><ul class="note" id="formulas"></ul></details>
+<p class="note"><b>Muhim:</b> dastur ilmiy va oʻquv maqsadidagi qaror qabul qilishni qoʻllab-quvvatlash vositasi. Yakuniy qarorni bemorni koʻrib turgan shifokor qabul qiladi. Har bir korreksiyadan keyin qon gazi va elektrolitlarni qayta tekshiring.</p>
+<p class="note">Versiya 1.0 (oflayn). FazliKIM © 2026 Toʻrayev F.S. Barcha huquqlar himoyalangan.</p>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const OOR={};
+const num=i=>{let t=String($(i).value).trim().replace(',','.');const m=t.match(/^([<>])=?\s*(.*)$/);if(m){OOR[i]=m[1];t=m[2]}else delete OOR[i];const v=parseFloat(t);return isFinite(v)?v:null};
+const r1=x=>Math.round(x*10)/10, r2=x=>Math.round(x*100)/100;
+const IDS=['age','wt','dur','tbw','po2','fio2','ph','pc','pcu','hco3','be','na','k','cl','alb','lac','glu','urea','ket','osm','ica','una','uk','ucl','rr','tpc'];
+const PRE={
+ dka:{age:'adult',wt:70,dur:'u',ph:7.08,pc:22,pcu:'mm',hco3:6.5,be:-22,na:134,k:5.6,cl:98,alb:40,lac:1.8,glu:28,urea:9,ket:6,osm:305,ica:'',una:'',uk:'',ucl:'',rr:'',tpc:''},
+ sep:{age:'adult',wt:75,po2:62,fio2:50,dur:'a',ph:7.16,pc:38,pcu:'mm',hco3:13.3,be:-14,na:138,k:4.6,cl:102,alb:25,lac:7,glu:9,urea:14,ket:'',osm:'',ica:1.02,una:'',uk:'',ucl:'',rr:18,tpc:''},
+ vom:{age:'adult',wt:60,dur:'u',ph:7.52,pc:47,pcu:'mm',hco3:37,be:13,na:136,k:2.9,cl:82,alb:42,lac:1.2,glu:6,urea:11,ket:'',osm:'',ica:'',una:'',uk:'',ucl:8,rr:'',tpc:''},
+ copd:{age:'adult',wt:68,dur:'c',ph:7.34,pc:68,pcu:'mm',hco3:35.5,be:8,na:139,k:4.1,cl:95,alb:36,lac:1.1,glu:7,urea:6,ket:'',osm:'',ica:'',una:'',uk:'',ucl:'',rr:'',tpc:''},
+ ncl:{age:'adult',wt:80,dur:'u',ph:7.28,pc:32,pcu:'mm',hco3:14.7,be:-10,na:142,k:3.9,cl:118,alb:38,lac:1.4,glu:6,urea:5,ket:'',osm:'',ica:'',una:40,uk:20,ucl:75,rr:'',tpc:''},
+ asa:{age:'adult',wt:65,dur:'a',ph:7.46,pc:23,pcu:'mm',hco3:16,be:-6,na:140,k:3.6,cl:103,alb:40,lac:1.6,glu:6,urea:5,ket:'',osm:298,ica:'',una:'',uk:'',ucl:'',rr:'',tpc:''},
+ neo:{age:'neo',wt:3.1,po2:45,fio2:40,dur:'a',ph:7.14,pc:59,pcu:'mm',hco3:19.6,be:-9,na:136,k:5.2,cl:104,alb:30,lac:5.5,glu:3.2,urea:4,ket:'',osm:'',ica:1.0,una:'',uk:'',ucl:'',rr:45,tpc:''}};
+const HAG=[['Glikollar (etilenglikol, propilenglikol)','Osmolyar oraliq oshgan; antifriz, lorazepam infuziyasi.'],['5-oksoprolin (piroglutamin kislota)','Uzoq paratsetamol qabul qilish, ochlik, sepsis.'],['L-laktat','Shok, sepsis, gipoksiya, talvasa, metformin, jigar yetishmovchiligi.'],['D-laktat','Qisqa ichak sindromi, ichak bakteriyalari.'],['Metanol','Osmolyar oraliq oshgan, koʻrish buzilishi.'],['Aspirin (salitsilatlar)','Odatda respirator alkaloz bilan birga.'],['Buyrak yetishmovchiligi (uremiya)','Mochevina va kreatinin yuqori.'],['Ketoatsidoz','Diabetik, alkogol yoki ochlik; β-OMK ≥ 3 mmol/l.']];
+const NAG=[['Diareya, ichak yoki pankreas oqmalari','Siydik anion oraliqi manfiy.'],['Koʻp miqdorda 0,9% NaCl (giperxloremik atsidoz)','Infuziya anamnezi; balanslangan eritmalarga oʻting.'],['Buyrak kanalchalari atsidozi (1, 2, 4-tip)','Siydik anion oraliqi musbat; 4-tipda giperkaliyemiya.'],['Atsetazolamid, karboangidraza ingibitorlari',''],['Ureterosigmoidostomiya',''],['Buyrak usti yetishmovchiligi, gipoaldosteronizm','Giperkaliyemiya bilan.'],['Parenteral oziqlanish (aminokislota xloridlari)','']];
+const MALK_R=[['Qusish, meʼda zondi orqali aspiratsiya','Xlor va kislota yoʻqotilishi.'],['Oldin berilgan diuretiklar',''],['Giperkapniyadan keyingi alkaloz','SUVda surunkali giperkapniya tez tuzatilganda.'],['Xloridli diareya, villyoz adenoma','']];
+const MALK_N=[['Mineralokortikoid ortiqchaligi (giperaldosteronizm, Kushing)','Arterial gipertenziya bilan.'],['Hozir qabul qilinayotgan diuretiklar',''],['Bartter va Gitelman sindromlari',''],['Ogʻir gipokaliyemiya (K⁺ < 2 mmol/l)',''],['Bikarbonat, sitrat (koʻp qon quyish), atsetat yuklamasi','']];
+const RAC=[['Nafas markazi depressiyasi','Opioidlar, sedativlar, insult, bosh miya jarohati.'],['Nerv-mushak kasalliklari','Giyen-Barre, miasteniya, orqa miya jarohati.'],['Obstruktiv kasalliklar','SOʻOK, ogʻir astma, yuqori nafas yoʻllari obstruksiyasi.'],['Oʻpka va koʻkrak qafasi','Ogʻir pnevmoniya, OʻORDS, oʻpka shishi, semizlik-gipoventilyatsiya.'],['SUV da gipoventilyatsiya','Past chastota yoki hajm, ruxsat etilgan giperkapniya.']];
+const RALK=[['Ogʻriq, xavotir, isitma',''],['Gipoksemiya','Pnevmoniya, TELA, oʻpka shishi.'],['Sepsisning erta bosqichi',''],['Salitsilat zaharlanishi (erta)','Keyinchalik HAGMA qoʻshiladi.'],['Jigar yetishmovchiligi, homiladorlik',''],['MNS shikastlanishi','Insult, ensefalit.'],['SUV da giperventilyatsiya','Chastota yoki hajm ortiqcha.']];
+function norms(age){return age==='neo'?{h:[18,24],c:[35,45]}:{h:[22,26],c:[35,45]}}
+function list(t,arr,hi){return `<div class="cz${hi?' lk':''}"><b>${t}</b><ul>${arr.map(a=>`<li><b>${a[0]}</b>${a[1]?' — '+a[1]:''}</li>`).join('')}</ul></div>`}
+let last='';
+function calc(){
+ const age=$('age').value,wt=num('wt'),dur=$('dur').value,ph=num('ph'),pcRaw=num('pc'),pcu=$('pcu').value;
+ const pc=pcRaw==null?null:pcu==='kpa'?pcRaw*7.5:pcRaw;
+ let hIn=num('hco3');const po2=num('po2');let fio2=num('fio2');if(fio2!=null&&fio2>1)fio2=fio2/100;const tbwF=parseFloat($('tbw').value);const be=num('be'),na=num('na'),k=num('k'),cl=num('cl'),alb=num('alb'),lac=num('lac'),glu=num('glu'),urea=num('urea'),ket=num('ket'),osm=num('osm'),ica=num('ica'),una=num('una'),uk=num('uk'),ucl=num('ucl'),rr=num('rr'),tpc=num('tpc');
+ const N=norms(age),recs=[],add=(lv,t,d)=>recs.push({lv,t,d}),dis=[],causes=[],miss=[];
+ const hCalc=ph!=null&&pc!=null?0.03*pc*Math.pow(10,ph-6.1):null;
+ const h=hIn??hCalc;
+ if(ph==null||pc==null){$('dx').innerHTML='<p class="note2">pH va PaCO₂ ni kiriting.</p>';$('vals').innerHTML='';$('recs').innerHTML='';$('causes').innerHTML='';$('miss').innerHTML='';draw(null);return}
+ if(hIn!=null&&hCalc!=null&&Math.abs(Math.log10(hIn/hCalc))>0.05)add('r','Maʼlumotlar bir-biriga mos emas',`Henderson-Hasselbalx tenglamasi boʻyicha pH ${ph} va PaCO₂ ${r1(pc)} da HCO₃⁻ ≈ ${r1(hCalc)} boʻlishi kerak, kiritilgani ${hIn}. Namuna, birlik (mm sim. ust. yoki kPa) yoki kiritishdagi xatoni tekshiring.`);
+ if(hIn==null)miss.push(`HCO₃⁻ kiritilmagan: Henderson-Hasselbalx boʻyicha ${r1(h)} mmol/l hisoblandi`);
+ const acid=ph<7.35,alk=ph>7.45;
+ const mA=h<N.h[0],mK=h>N.h[1],rA=pc>N.c[1],rK=pc<N.c[0];
+ let prim=null;
+ if(acid){prim=mA&&rA?'mixA':mA?'metA':rA?'respA':'metA'}
+ else if(alk){prim=mK&&rK?'mixK':mK?'metK':rK?'respK':'metK'}
+ else{prim=(rA&&mK)||(rK&&mA)?'normMix':(mA||mK||rA||rK)?'normMix':'normal'}
+ const name={metA:'Metabolik atsidoz',metK:'Metabolik alkaloz',respA:'Respirator atsidoz',respK:'Respirator alkaloz',mixA:'Aralash: metabolik + respirator atsidoz',mixK:'Aralash: metabolik + respirator alkaloz',normMix:'pH normal, lekin PaCO₂ va/yoki HCO₃⁻ oʻzgargan',normal:'pH, PaCO₂ va HCO₃⁻ normal'};
+ let comp='',exp=null,RA=false,RK=false,BD=false;
+ if(prim==='metA'||prim==='metK'){exp=prim==='metA'?1.5*h+8:Math.min(55,0.7*h+21);comp=prim==='metA'?`Kutilgan PaCO₂ (Winter formulasi) = 1,5 × ${r1(h)} + 8 = ${r1(exp)} ± 2 (${r1(exp-2)}–${r1(exp+2)}).`:`Kutilgan PaCO₂ = 0,7 × ${r1(h)} + 21 = ${r1(exp)} ± 2 (${r1(exp-2)}–${r1(exp+2)}).`;
+  if(pc>exp+2){const d=pc-exp-2,rel=pc<=N.c[1];RA=true;dis.push(rel?'nisbiy respirator atsidoz (kompensatsiya yetarli emas)':'qoʻshimcha respirator atsidoz');comp+=rel?` Haqiqiy PaCO₂ ${r1(pc)} normadan past boʻlsa ham kutilgandan ${r1(d)} mm yuqori: nisbiy respirator atsidoz — oʻpka CO₂ ni yetarlicha chiqarmayapti (charchash, sedatsiya, oʻpka patologiyasi).`:` Haqiqiy PaCO₂ ${r1(pc)} kutilgandan ${r1(d)} mm yuqori: qoʻshimcha respirator atsidoz.`;if(d<=3){BD=true;comp+=' Chegaraviy: farq kichik, dinamikada kuzating.'}}
+  else if(pc<exp-2){const d=exp-2-pc,rel=pc>=N.c[0];RK=true;dis.push(rel?'nisbiy respirator alkaloz':'qoʻshimcha respirator alkaloz');comp+=` Haqiqiy PaCO₂ ${r1(pc)} kutilgandan ${r1(d)} mm past: ${rel?'nisbiy ':'qoʻshimcha '}respirator alkaloz (sepsis, ogʻriq, gipoksemiya, salitsilat).`;if(d<=3){BD=true;comp+=' Chegaraviy: farq kichik, dinamikada kuzating.'}}
+  else comp+=' Respirator kompensatsiya mos.'+(prim==='metA'&&pc-(exp-2)<=1.5?' PaCO₂ pastki chegaraga yaqin: nafas zaxirasi kam, bemorni yaqindan kuzating.':'')}
+ if(prim==='respA'){const d=(pc-40)/10,ea=24+d,ec=24+3.5*d;comp=`Kutilgan HCO₃⁻: oʻtkirda ${r1(ea)}, surunkalida ${r1(ec)}.`;
+  if(h<ea-2){dis.push('qoʻshimcha metabolik atsidoz');comp+=' HCO₃⁻ kutilgandan past: qoʻshimcha metabolik atsidoz.'}else if(h>ec+2){dis.push('qoʻshimcha metabolik alkaloz');comp+=' HCO₃⁻ kutilgandan yuqori: qoʻshimcha metabolik alkaloz.'}
+  else comp+=dur==='a'?(h>ea+2?' Oʻtkir deb belgilangan, lekin HCO₃⁻ yuqoriroq: surunkali komponent yoki metabolik alkaloz.':' Oʻtkir respirator atsidozga mos.'):dur==='c'?(h<ec-2?' Surunkali uchun HCO₃⁻ past: surunkali ustiga oʻtkir yoki metabolik atsidoz.':' Surunkali respirator atsidozga mos.'):(Math.abs(h-ea)<=2?' Oʻtkir respirator atsidozga mos.':Math.abs(h-ec)<=2?' Surunkali respirator atsidozga mos.':' Oʻtkir va surunkali oraligʻida: surunkali ustiga oʻtkir yoki qisman kompensatsiya.')}
+ if(prim==='respK'){const d=(40-pc)/10,ea=24-2*d,ec=24-5*d;comp=`Kutilgan HCO₃⁻: oʻtkirda ${r1(ea)}, surunkalida ${r1(ec)}.`;
+  if(h>ea+2){dis.push('qoʻshimcha metabolik alkaloz');comp+=' HCO₃⁻ kutilgandan yuqori: qoʻshimcha metabolik alkaloz.'}else if(dur==='a'&&h<ea-2){dis.push('qoʻshimcha metabolik atsidoz');comp+=' Oʻtkir alkaloz uchun HCO₃⁻ juda past: qoʻshimcha metabolik atsidoz.'}else if(h<ec-2){dis.push('qoʻshimcha metabolik atsidoz');comp+=' HCO₃⁻ kutilgandan past: qoʻshimcha metabolik atsidoz.'}else comp+=Math.abs(h-ea)<=2?' Oʻtkir respirator alkalozga mos.':' Surunkali respirator alkalozga mos.'}
+ if(prim==='normMix')comp='Organizm odatda toʻliq kompensatsiya qilmaydi: normal pH da PaCO₂ va HCO₃⁻ oʻzgargan boʻlsa, aralash buzilish ehtimoli yuqori.';
+ // anion gap
+ const ag=na!=null&&cl!=null?na-(cl+h):null,agc=ag!=null&&alb!=null?ag+0.25*(40-alb):ag;
+ const agUp=OOR.cl==='>'||OOR.na==='<'||OOR.hco3==='>',agLo=OOR.cl==='<'||OOR.na==='>'||OOR.hco3==='<',agUnc=agUp&&agLo?'x':agUp?'up':agLo?'lo':'';
+ let hag=agc!=null&&(agc>18||(agc>16&&h<N.h[0]));if(agUnc==='x'||(agUnc==='up'&&hag)||(agUnc==='lo'&&!hag))hag=false;
+ const agKnown=agc!=null&&!(agUnc==='x'||(agUnc==='up'&&agc>16)||(agUnc==='lo'&&agc<=16));
+ const dr=hag&&!agUnc&&h<24?(agc-12)/(24-h):null;
+ const cosm=na!=null&&glu!=null&&urea!=null?2*na+glu+urea:null,og=osm!=null&&cosm!=null?osm-cosm:null;
+ const uag=una!=null&&uk!=null&&ucl!=null?una+uk-ucl:null;
+ const nac=na!=null&&glu!=null&&glu>10?na+0.29*(glu-5.5):null;
+ if(agc!=null&&agc>18&&!['metA','mixA'].includes(prim)&&!dis.includes('qoʻshimcha metabolik atsidoz'))dis.push('yashirin yuqori anion oraliqli metabolik atsidoz');
+ let drTxt='';if(dr!=null){if(dr<0.4){drTxt='< 0,4: normal anion oraliqli (giperxloremik) atsidoz ustunlik qiladi';dis.push('normal anion oraliqli atsidoz')}else if(dr<0.8){drTxt='0,4–0,8: yuqori va normal anion oraliqli atsidoz birgalikda';dis.push('normal anion oraliqli atsidoz')}else if(dr<=2)drTxt='0,8–2: sof yuqori anion oraliqli atsidoz';else{drTxt='> 2: qoʻshimcha metabolik alkaloz yoki oldindan surunkali respirator atsidoz';if(!dis.includes('qoʻshimcha metabolik alkaloz'))dis.push('qoʻshimcha metabolik alkaloz')}}
+ const head=name[prim]+(dis.length?' + '+[...new Set(dis)].join(' + '):'')+(BD?' — chegaraviy':'');
+ const sev=ph<7.1||ph>7.6?'bad':acid||alk?'warn':'ok';
+ const rows=[['Asosiy buzilish',`<b class="${sev}">${head}</b>`],['Kompensatsiya',comp||'—']];
+ if(ag!=null)rows.push(['Anion oraliq',(agUnc==='up'?'≤ ':agUnc==='lo'?'≥ ':agUnc==='x'?'≈ ':'')+`${r1(ag)} mmol/l`+(alb!=null?`; albumin boʻyicha toʻgʻrilangan: <b class="${hag?'warn':'ok'}">${r1(agc)}</b>`:'')+' (norma 8–16)']);
+ if(dr!=null)rows.push(['Delta nisbat',`${r2(dr)} — ${drTxt}`]);
+ if(og!=null)rows.push(['Osmolyar oraliq',`${r1(og)} mOsm/kg`+(og>10?' — <b class="warn">oshgan</b>: zaharli spirtlar (metanol, etilenglikol) ehtimoli':' — norma (< 10)')]);
+ if(uag!=null)rows.push(['Siydik anion oraliqi',`${r1(uag)} — `+(uag<0?'manfiy: buyrakdan tashqari yoʻqotish (diareya)':'musbat: buyrak kanalchalari atsidozi ehtimoli')]);
+ if(nac!=null)rows.push(['Glyukoza boʻyicha toʻgʻrilangan Na⁺',`${r1(nac)} mmol/l`]);
+ const eosm=na!=null&&glu!=null?2*na+glu:null;
+ if(eosm!=null)rows.push(['Effektiv osmolyallik',`${Math.round(eosm)} mOsm/kg`+(eosm>320?' — <b class="bad">giperosmolyar holat</b>':eosm>295?' — oshgan':' — norma (275–295)')]);
+ const pf=po2!=null&&fio2?po2/fio2:null,pAO2=fio2!=null&&pc!=null?fio2*713-pc/0.8:null,aa=pAO2!=null&&po2!=null?pAO2-po2:null;
+ if(pf!=null)rows.push(['PaO₂/FiO₂',`${Math.round(pf)}`+(pf<100?' — <b class="bad">ogʻir oksigenatsiya buzilishi</b>':pf<200?' — <b class="warn">oʻrtacha buzilish</b>':pf<300?' — yengil buzilish':' — norma')+(aa!=null?`; A-a gradienti ${Math.round(aa)} mm sim. ust.`:'')]);
+ $('dx').innerHTML='<table class="dx">'+rows.map(r=>`<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('')+'</table>';
+ const c=(x,lo,hi)=>x==null?'':x<lo||x>hi?'warn':'ok';
+ const V=[['pH',ph,'7,35–7,45',c(ph,7.35,7.45)],['PaCO₂',r1(pc),'mm sim. ust.',c(pc,N.c[0],N.c[1])],['HCO₃⁻',r1(h),hIn==null?'hisoblangan':'mmol/l',c(h,N.h[0],N.h[1])],['BE',be??'—','mmol/l',be==null?'':c(be,-3,3)],['AG',agc!=null?(agUnc==='up'?'≤':agUnc==='lo'?'≥':'')+r1(agc):'—',alb!=null?'toʻgʻrilangan':'mmol/l',agc==null?'':hag?'warn':'ok'],['K⁺',k??'—','mmol/l',c(k,3.5,5.5)],['Laktat',lac??'—','mmol/l',lac==null?'':lac>4?'bad':lac>2?'warn':'ok'],['Cl⁻',cl==null?'—':(OOR.cl||'')+cl,'mmol/l',c(cl,98,107)],['Na⁺',na==null?'—':(OOR.na||'')+na,'mmol/l',c(na,135,145)],['P/F',pf!=null?Math.round(pf):'—','PaO₂/FiO₂',pf==null?'':pf<200?'bad':pf<300?'warn':'ok']];
+ $('vals').innerHTML=V.map(v=>`<div class="v"><small>${v[0]}</small><b class="${v[3]}">${v[1]}</b><em>${v[2]}</em></div>`).join('');
+ // ===== correction =====
+ const isMA=['metA','mixA'].includes(prim)||dis.some(d=>d.includes('metabolik atsidoz')||d.includes('anion oraliqli'));
+ const isRA=['respA','mixA'].includes(prim)||RA;
+ const isMK=['metK','mixK'].includes(prim)||dis.includes('qoʻshimcha metabolik alkaloz');
+ const isRK=['respK','mixK'].includes(prim)||RK;
+ const dka=glu!=null&&glu>=11.1&&(ket!=null?ket>=3:hag)&&ph<7.3;
+ const lact=lac!=null&&lac>4;
+ if(prim==='normal'&&!hag)add('g','Kislota-ishqor muvozanati normal','Korreksiya talab qilinmaydi.');
+ if(isMA){
+  if(dka){add('r','Diabetik ketoatsidoz','Infuziya (birinchi soatda 1–1,5 l kristalloid, kattalarda), insulin 0,1 TB/kg/soat. K⁺ < 3,5 mmol/l boʻlsa insulinni boshlashdan oldin kaliyni toʻldiring. Bikarbonat faqat pH < 7,0 da koʻrib chiqiladi (2024 konsensusi).');
+   if(k!=null&&k<3.5)add('r',`K⁺ ${k}: insulinni kechiktiring`,'Avval kaliyni 20–40 mmol/soat tezlikda toʻldiring (markaziy vena, monitor ostida).');}
+  if(lact)add('r',`Laktat ${lac} mmol/l: gipoperfuziya`,'Sababni davolang: infuziya, vazopressorlar (OAB ≥ 65), sepsisda 1 soat ichida antibiotik, oʻchoqni sanatsiya. Bikarbonat laktatatsidozda muntazam tavsiya etilmaydi.');
+  if(!hag&&cl!=null&&cl>107)add('w','Giperxloremik atsidoz','0,9% NaCl ni '+(na!=null&&na>145?'toʻxtating (gipernatriyemiyada gipotonik eritmalar afzal);':'balanslangan kristalloidlar (Ringer laktat, Plazmalit) bilan almashtiring;')+' diareyada yoʻqotishni toʻldiring; buyrak kanalchalari atsidozida ishqoriy terapiya.');
+  if(og!=null&&og>10)add('r','Osmolyar oraliq oshgan','Metanol yoki etilenglikol zaharlanishini istisno qiling: fomepizol yoki etanol, gemodializ (toksikolog bilan).');
+  const bicarbOK=dka?ph<7.0:(ph<7.15||(h<10&&ph<7.2));
+  if(bicarbOK&&isRA)add('r','Bikarbonatni hozircha bermang','Respirator atsidoz bor: bikarbonatdan hosil boʻladigan CO₂ chiqarilmaydi va hujayra ichi atsidozi kuchayadi. Avval ventilyatsiyani tuzating, keyin qon gazini qayta baholang.');
+  else if(bicarbOK&&wt){
+   const def=be!=null?0.3*wt*Math.abs(be):0.5*wt*Math.max(0,(age==='adult'?15:15)-h);
+   const half=def/2;const conc=age==='neo'?0.5:1;
+   add('r',`Natriy bikarbonat: hisoblangan defitsit ≈ ${Math.round(def)} mmol`,`Formula: ${be!=null?'0,3 × vazn × |BE|':'0,5 × vazn × (15 − HCO₃⁻)'}. Birinchi bosqichda yarmi: ≈ ${Math.round(half)} mmol = ${Math.round(half/conc)} ml ${age==='neo'?'4,2%':'8,4%'} eritma, ${age==='neo'?'kamida 30 daqiqada, sekin (qorincha ichiga qon quyilish xavfi)':'2–4 soat davomida'}. Maqsad: pH > 7,2, HCO₃⁻ ≈ 15. Keyin qon gazini qayta tekshiring.`);
+   add('w','Bikarbonat berishda ehtiyot boʻling','Hosil boʻladigan CO₂ ni chiqarish uchun ventilyatsiya yetarli boʻlsin; K⁺ va ionlangan Ca²⁺ tushadi'+(ica!=null&&ica<1.1?` (hozir Ca²⁺ ${ica} — avval toʻldiring)`:'')+'; gipernatriyemiya va suyuqlik yuklamasi xavfi. Oʻtkir buyrak shikastlanishida pH ≤ 7,2 boʻlsa bikarbonat foydali boʻlishi mumkin (BICAR-ICU tadqiqoti).');
+  }else if(bicarbOK&&!wt&&!isRA)add('w','Bikarbonat dozasi uchun vazn kerak','Tana vaznini kiriting.');
+  else if(!dka&&!lact)add('g','Bikarbonat hozir koʻrsatilmagan',`pH ${ph}: asosiy sababni davolash yetarli. Bikarbonat odatda pH < 7,15 da koʻrib chiqiladi.`);
+  if(prim==='metA'&&!RA&&!RK&&exp!=null)add('w',`Respirator kompensatsiyani saqlang: PaCO₂ ≈ ${Math.round(exp)}`,'Intubatsiya va SUV ga oʻtkazishda kompensatsion giperventilyatsiya yoʻqolmasin: chastota va hajmni oldingi daqiqalik ventilyatsiyaga mos qoʻying, aks holda pH keskin tushadi.');
+ }
+ if(isRA){
+  const rel=pc<=N.c[1];const tgt=tpc??(rel&&exp!=null?Math.round(exp):dur==='c'?Math.max(45,Math.round(pc-10)):age==='neo'?50:40);
+  if(rr){const nrr=Math.round(rr*pc/tgt);add('r',`SUV: chastota ${rr} → ${nrr}/min (maqsad PaCO₂ ${tgt})`,'Daqiqalik ventilyatsiya PaCO₂ ga teskari proporsional. '+(rel?'Metabolik atsidozda PaCO₂ ni Winter formulasi boʻyicha kompensatsion darajada ushlab turing; Vt ni 6–8 ml/kg dan oshirmang, chastotani oshiring.':dur==='c'?'Surunkali giperkapniyada PaCO₂ ni normaga tez tushirmang: giperkapniyadan keyingi alkaloz va talvasa xavfi; pH ≥ 7,30 yetarli.':'OʻORDS da ruxsat etilgan giperkapniya: pH ≥ 7,20 boʻlsa Vt ni oshirmang; nafas chiqarish vaqti yetarli ekanini tekshiring.'))}
+  else if(rel)add(BD?'w':'r',BD?'Nisbiy respirator atsidoz (chegaraviy)':'Nisbiy respirator atsidoz: kompensatsiya yetarli emas',`PaCO₂ ${r1(pc)}, kutilgan ≈ ${Math.round(tgt)}: nafas mushaklari charchashi, sedatsiya, MNS shikastlanishi yoki oʻpka patologiyasi. Bemorni kuzating; intubatsiya qilinsa, SUV da PaCO₂ ≈ ${Math.round(tgt)} ni taʼminlang.`);
+  else add('r','Ventilyatsiyani yaxshilang','Sababni davolang: sedativlar (nalokson), bronxospazm, balgʻam. SOʻOK da pH 7,25–7,35 boʻlsa NIV; pH < 7,25 va holat yomonlashsa intubatsiya. SUV da boʻlsa chastotani kiriting — yangi chastota hisoblanadi.');
+ }
+ if(isRK){
+  if(rr){const tgt=tpc??(h<N.h[0]?Math.round(1.5*h+8):40),nrr=Math.max(6,Math.round(rr*pc/tgt));add('w',`SUV: chastota ${rr} → ${nrr}/min (maqsad PaCO₂ ${tgt})`,'Giperventilyatsiya miya qon aylanishini kamaytiradi. Bemor oʻzi tez nafas olayotgan boʻlsa — ogʻriq, xavotir, gipoksemiya va atsidozni baholang.')}
+  else add('w','Giperventilyatsiya sababini aniqlang','Gipoksemiya, ogʻriq, isitma, sepsis, TELA, salitsilat zaharlanishi.'+(h<N.h[0]?` SUV ga oʻtkazilsa PaCO₂ ni darrov 40 ga koʻtarmang: HCO₃⁻ ${r1(h)} da pH ≈ ${r2(6.1+Math.log10(h/(0.03*40)))} gacha tushadi. Maqsad PaCO₂ ≈ ${Math.round(1.5*h+8)} (Winter).`:''));
+  if(hag&&!rr&&!dka&&!(ket!=null&&ket>=3)&&!lact)add('r','Respirator alkaloz + yuqori anion oraliqli atsidoz: salitsilat zaharlanishi ehtimoli','Qondagi salitsilat darajasini tekshiring; faollashtirilgan koʻmir, siydikni natriy bikarbonat bilan ishqorlash (siydik pH 7,5–8,0), ogʻir holatda gemodializ. Intubatsiya qilinsa giperventilyatsiyani saqlang — PaCO₂ oshishi salitsilatni miyaga oʻtkazadi.');
+ }
+ if(isMK){
+  const resp=ucl!=null?ucl<20:null;
+  if(resp!==false){const d=cl!=null&&wt?0.2*wt*(100-cl):null;add('w','Xlorga sezgir metabolik alkaloz'+(resp==null?' (siydik Cl⁻ nomaʼlum)':''),'0,9% NaCl va kaliy xlorid bilan toʻldiring'+(d!=null&&d>0?`: xlor defitsiti ≈ ${Math.round(d)} mmol (0,2 × vazn × (100 − Cl⁻)) ≈ ${Math.round(d/154*1000)} ml 0,9% NaCl, bir necha soat davomida, suyuqlik holatini kuzatib.`:'.')+' Meʼda zondi boʻlsa proton pompasi ingibitori; diuretikni toʻxtating.')}
+  if(resp===false)add('w','Xlorga chidamli metabolik alkaloz (siydik Cl⁻ > 20)','Mineralokortikoid ortiqchaligi, diuretiklar, ogʻir gipokaliyemiyani tekshiring; kaliyni toʻldiring, spironolakton; NaCl samarasiz.');
+  if(resp!==true)add('g','Atsetazolamid','Suyuqlik ortiqcha boʻlsa (yurak yetishmovchiligi) kattalarda 250–500 mg v/i; kaliyni kuzating.');
+  if(ph>7.6)add('r',`Ogʻir alkaloz pH ${ph}`,'Aritmiya va talvasa xavfi. Refrakter holatda 0,1 N xlorid kislota markaziy venaga yoki gemodializ — mutaxassis bilan.');
+ }
+ if(k!=null){if(k<3.5&&!dka)add(k<3?'r':'w',`Gipokaliyemiya K⁺ ${k}`,'Kaliy xlorid bilan toʻldiring; alkaloz va bikarbonat kaliyni yana tushiradi.');
+  if(k>5.5)add(k>6.5?'r':'w',`Giperkaliyemiya K⁺ ${k}`,(dka?'DKA da insulin va infuziya kaliyni tez tushiradi — har 1–2 soatda nazorat. ':'')+'EKG; kalsiy glyukonat (membranani himoya qilish), insulin + glyukoza, salbutamol; atsidoz kaliyni hujayradan chiqaradi — atsidoz tuzatilganda K⁺ tushadi.');}
+ if(nac!=null&&nac>145&&!(na>145))add('w',`Toʻgʻrilangan Na⁺ ${r1(nac)}`,'Glyukoza tushganda natriy oshadi: osmolyallikni sekin tushiring (soatiga 3–8 mOsm/kg).');
+ for(const[id,s] of Object.entries(OOR)){const L={na:'Na⁺',cl:'Cl⁻',k:'K⁺',glu:'Glyukoza',lac:'Laktat',hco3:'HCO₃⁻',ph:'pH',pc:'PaCO₂',be:'BE',ica:'Ca²⁺',osm:'Osmolyallik',po2:'PaO₂'}[id]||id;add('w',`${L} ${s}${$(id).value.replace(/^[<>]=?\s*/,'')} — oʻlchov chegarasidan tashqarida`,'Haqiqiy qiymat nomaʼlum: namunani laboratoriyada suyultirib qayta oʻlchang. Bu qiymatga bogʻliq hisoblar (anion oraliq, delta nisbat, osmolyallik) faqat chegara sifatida koʻrsatildi.')}
+ if(na!=null){const fr=isFinite(tbwF)?tbwF:age==='neo'?0.7:0.6,tbw=wt?fr*wt:null;
+  if(na>145){const fwd=tbw?tbw*(na/140-1):null,d5=tbw?(0-na)/(tbw+1):null,h45=tbw?(77-na)/(tbw+1):null;
+   add(na>=160?'r':'w',`Gipernatriyemiya Na⁺ ${OOR.na||''}${na}`+(fwd?`: erkin suv defitsiti ≈ ${r1(fwd)} l`:''),
+    (fwd?`Formula: ${fr} × ${wt} kg × (${na}/140 − 1). `:'Defitsitni hisoblash uchun vaznni kiriting. ')+'Natriyni sekin tushiring: 24 soatda 10 mmol/l dan oshmasin (48 soatdan kam davom etgan oʻtkir holatda soatiga 1 mmol/l gacha mumkin). '+
+    (d5?`1 l 5% glyukoza Na⁺ ni ≈ ${r1(-d5)} mmol/l ga, 1 l 0,45% NaCl ≈ ${r1(-h45)} mmol/l ga tushiradi (Adrogue–Madias). 24 soatda ${r1(10/-d5)} l 5% glyukoza (yoki ${r1(10/-h45)} l 0,45% NaCl) + davom etayotgan yoʻqotishlar (≈ 1–1,5 l). `:'')+
+    'Gipovolemiyada avval perfuziyani tiklang (izotonik eritma), keyin gipotonik eritmaga oʻting. Na⁺ ni har 2–4 soatda tekshiring.'+(nac!=null?' Glyukoza tushganda Na⁺ yana oshadi — hisobga oling.':''));}
+  if(na<135){const tbw2=tbw;const d3=tbw2?(513-na)/(tbw2+1):null;
+   add(na<125?'r':'w',`Giponatriyemiya Na⁺ ${na}`+(nac!=null?` (toʻgʻrilangan ${r1(nac)})`:''),
+    'Tezlik: 24 soatda 8–10 mmol/l dan oshmasin (osmotik demiyelinizatsiya xavfi). '+(na<125?`Ogʻir simptomlar (talvasa, koma) boʻlsa: 3% NaCl 150 ml (bolalarda 2 ml/kg) 20 daqiqada, kerak boʻlsa 2–3 marta, maqsad +5 mmol/l. `:'')+(d3?`1 l 3% NaCl Na⁺ ni ≈ ${r1(d3)} mmol/l ga oshiradi. `:'')+'Sababni aniqlang: gipovolemiya, ADGS, yurak yoki jigar yetishmovchiligi.');}}
+ if(eosm!=null&&eosm>320&&glu!=null&&glu>=11.1)add('r',glu>=30?'Giperosmolyar giperglikemik holat ehtimoli':'Giperosmolyar holat (asosan gipernatriyemiya hisobiga) + giperglikemiya',`Effektiv osmolyallik ${Math.round(eosm)}. Infuziya, insulin past dozada (0,05 TB/kg/soat glyukoza infuziya bilan tushmay qolganda), glyukoza soatiga 3–4 mmol/l dan, osmolyallik soatiga 3–8 mOsm/kg dan tez tushmasin. Tromboz profilaktikasi.`);
+ if(pf!=null&&pf<300)add(pf<200?'r':'w',`Gipoksemiya: PaO₂/FiO₂ ${Math.round(pf)}`,'Sababini aniqlang (pnevmoniya, oʻpka shishi, TELA, aspiratsiya). SpO₂ ni 92–96% (SOʻOK da 88–92%) da ushlang; FiO₂ ni oshirishdan oldin PEEP ni koʻrib chiqing — giperoksiyadan saqlaning. SUV parametrlari uchun FazliVent dasturidan foydalaning.'+(isRK?' Gipoksemiya respirator alkalozning sababi boʻlishi mumkin.':''));
+ recs.push({lv:'g',t:'Qayta nazorat',d:'Korreksiyadan 30–60 daqiqa keyin qon gazi, K⁺, Na⁺, Ca²⁺ va laktatni qayta tekshiring.'});
+ const ord={r:0,w:1,g:2};recs.sort((a,b)=>ord[a.lv]-ord[b.lv]);
+ $('recs').innerHTML=recs.map(r=>`<li class="${r.lv==='g'?'':r.lv}"><b>${r.t}</b>${r.d?`<span>${r.d}</span>`:''}</li>`).join('');
+ // causes
+ let cz='';
+ if(isMA){if(agc==null)cz+='<p class="note2">Anion oraliqni hisoblash uchun Na⁺ va Cl⁻ ni kiriting.</p>';if(hag||agc==null)cz+=list('Yuqori anion oraliqli atsidoz (GOLDMARK)',HAG,hag);if(!hag||(dr!=null&&dr<0.8))cz+=list('Normal anion oraliqli (giperxloremik) atsidoz',NAG,agc!=null&&!hag)}
+ else if(hag)cz+=list('Yashirin yuqori anion oraliqli atsidoz (GOLDMARK)',HAG,true);
+ if(isMK){const r=ucl==null||ucl<20;cz+=list('Xlorga sezgir alkaloz (siydik Cl⁻ < 20)',MALK_R,ucl!=null&&r);cz+=list('Xlorga chidamli alkaloz (siydik Cl⁻ > 20)',MALK_N,ucl!=null&&!r)}
+ if(isRA)cz+=list('Respirator atsidoz sabablari',RAC,true);
+ if(isRK)cz+=list('Respirator alkaloz sabablari',RALK,true);
+ $('causes').innerHTML=cz||'<p class="note2">Buzilish aniqlanmadi.</p>';
+ if(na==null||cl==null)miss.push('Na⁺ yoki Cl⁻ yoʻq: anion oraliq va delta nisbat hisoblanmadi');
+ if(po2==null||fio2==null)miss.push('PaO₂ yoki FiO₂ yoʻq: oksigenatsiya baholanmadi');
+ if(alb==null&&ag!=null)miss.push('Albumin yoʻq: anion oraliq toʻgʻrilanmadi (gipoalbuminemiyada AG past chiqib, atsidozni yashiradi)');
+ if(wt==null)miss.push('Vazn yoʻq: dozalar hisoblanmadi');
+ if(isMK&&ucl==null)miss.push('Siydik Cl⁻ yoʻq: alkaloz turi aniqlanmadi');
+ $('miss').innerHTML=miss.length?'<div class="miss"><b>Toʻliq boʻlmagan maʼlumotlar:</b><ul>'+miss.map(m=>`<li>${m}</li>`).join('')+'</ul></div>':'';
+ draw({pc,h,ph});
+ last='FazliBalans tahlili\n'+head+'\n'+comp.replace(/<[^>]+>/g,'')+'\n'+rows.slice(2).map(r=>r[0]+': '+r[1].replace(/<[^>]+>/g,'')).join('\n')+'\n\nKorreksiya:\n'+recs.map((r,i)=>`${i+1}. ${r.t}${r.d?' — '+r.d:''}`).join('\n');
+}
+let P0=null;
+function draw(p){if(p!==undefined)P0=p;const s=$('map'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const m={l:44,r:12,t:12,b:34},x0=10,x1=90,y0=0,y1=50,X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+ const css=getComputedStyle(document.documentElement);
+ let g=`<rect x="${X(35)}" y="${Y(26)}" width="${X(45)-X(35)}" height="${Y(22)-Y(26)}" fill="#5fe08a" fill-opacity=".25" stroke="#5fe08a"/>`;
+ const phs=[[7.0,'#ff5b5b'],[7.2,'#ff9a5b'],[7.35,'#ffc24a'],[7.45,'#9fb2cc'],[7.6,'#4fd6e8']];
+ phs.forEach(([v,col])=>{const k=0.03*Math.pow(10,v-6.1);let xa=x0,xb=Math.min(x1,y1/k);g+=`<line x1="${X(xa)}" y1="${Y(k*xa)}" x2="${X(xb)}" y2="${Y(k*xb)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="${v===7.35||v===7.45?'':'4 3'}"/>`;
+  const lx=xb>=x1?x1:xb,ly=k*lx;g+=`<text x="${X(lx)-4}" y="${Y(ly)-4}" fill="${col}" font-size="12" text-anchor="end">pH ${v.toFixed(Math.round(v*100)%10?2:1).replace('.',',')}</text>`});
+ for(let v=10;v<=90;v+=W<520?20:10)g+=`<text x="${X(v)}" y="${H-m.b+16}" fill="#9fb2cc" font-size="12" text-anchor="middle">${v}</text>`;
+ for(let v=0;v<=50;v+=10)g+=`<text x="${m.l-6}" y="${Y(v)+4}" fill="#9fb2cc" font-size="12" text-anchor="end">${v}</text>`;
+ g+=`<text x="${(W+m.l)/2}" y="${H-4}" fill="#9fb2cc" font-size="12" text-anchor="middle">PaCO₂, mm sim. ust.</text><text x="12" y="${m.t+4}" fill="#9fb2cc" font-size="12" transform="rotate(-90 12 ${m.t+4})" text-anchor="end">HCO₃⁻</text>`;
+ g+=`<line x1="${m.l}" y1="${H-m.b}" x2="${W-m.r}" y2="${H-m.b}" stroke="#2c4060"/><line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H-m.b}" stroke="#2c4060"/>`;
+ if(P0){const px=Math.max(x0,Math.min(x1,P0.pc)),py=Math.max(y0,Math.min(y1,P0.h));g+=`<circle cx="${X(px)}" cy="${Y(py)}" r="8" fill="#fff" stroke="#ff5b5b" stroke-width="3"/>`}
+ s.innerHTML=g}
+const ro=new ResizeObserver(()=>draw());ro.observe($('map'));
+function load(k){const p=PRE[k];IDS.forEach(i=>{if(p[i]!==undefined)$(i).value=p[i];else if(!['age','dur','pcu','tbw'].includes(i))$(i).value=''});$('tbw').value=p.age==='neo'?'0.7':p.age==='child'?'0.6':'0.6';calc()}
+$('f').addEventListener('input',calc);$('f').addEventListener('change',calc);
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b)load(b.dataset.p)});
+$('reset').addEventListener('click',()=>{IDS.forEach(i=>{if(!['age','dur','pcu'].includes(i))$(i).value=''});calc()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last);$('copied').textContent='Nusxalandi.'}catch(e){$('copied').textContent='Nusxalab boʻlmadi.'}});
+function view(v){['an','ref'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v==='an')setTimeout(()=>draw(),0)}
+$('t-an').addEventListener('click',()=>view('an'));$('t-ref').addEventListener('click',()=>{buildRef();view('ref')});
+$('t-gl').addEventListener('click',()=>{const g=$('gloss');g.open=true;g.scrollIntoView({behavior:'smooth'})});
+const GL=[['pH','vodorod ionlari konsentratsiyasining manfiy logarifmi; norma 7,35–7,45'],['PaCO₂','arterial qondagi karbonat angidrid parsial bosimi; norma 35–45 mm sim. ust. (4,7–6,0 kPa)'],['HCO₃⁻','bikarbonat; norma 22–26 mmol/l'],['BE','asos ortiqchasi (manfiy boʻlsa — asos tanqisligi); norma −3…+3'],['AG','anion oraliq = Na⁺ − (Cl⁻ + HCO₃⁻)'],['HAGMA','yuqori anion oraliqli metabolik atsidoz'],['NAGMA','normal anion oraliqli (giperxloremik) metabolik atsidoz'],['GOLDMARK','yuqori anion oraliqli atsidoz sabablarini eslab qolish uchun qisqartma'],['Delta nisbat','ΔAG / ΔHCO₃⁻ — aralash metabolik buzilishlarni aniqlaydi'],['Osmolyar oraliq','oʻlchangan − hisoblangan osmolyallik'],['β-OMK','beta-gidroksimoy kislota (asosiy keton tanachasi)'],['DKA','diabetik ketoatsidoz'],['RTA','buyrak kanalchalari atsidozi'],['SUV','sunʼiy oʻpka ventilyatsiyasi'],['NIV','noinvaziv ventilyatsiya'],['SOʻOK','surunkali obstruktiv oʻpka kasalligi'],['OʻORDS','oʻtkir respirator distress sindromi'],['TELA','oʻpka arteriyasi tromboemboliyasi'],['OAB','oʻrtacha arterial bosim'],['MNS','markaziy nerv sistemasi'],['BICAR-ICU','reanimatsiyada ogʻir metabolik atsidozda bikarbonat boʻyicha randomizatsiyalangan tadqiqot (2018)']];
+$('glist').innerHTML=GL.map(g=>`<li><b>${g[0]}</b> — ${g[1]}</li>`).join('');
+const FM=['HCO₃⁻ (hisoblangan) = 0,03 × PaCO₂ × 10^(pH − 6,1) — Henderson-Hasselbalx.','Metabolik atsidozda kutilgan PaCO₂ = 1,5 × HCO₃⁻ + 8 ± 2 (Winter).','Metabolik alkalozda kutilgan PaCO₂ = 0,7 × HCO₃⁻ + 21 ± 2.','Respirator atsidoz: har 10 mm PaCO₂ oshishiga HCO₃⁻ oʻtkirda +1, surunkalida +3,5.','Respirator alkaloz: har 10 mm PaCO₂ tushishiga HCO₃⁻ oʻtkirda −2, surunkalida −5.','Anion oraliq = Na⁺ − (Cl⁻ + HCO₃⁻); albumin boʻyicha: + 0,25 × (40 − albumin g/l).','Delta nisbat = (AG − 12) / (24 − HCO₃⁻).','Hisoblangan osmolyallik = 2 × Na⁺ + glyukoza + mochevina (mmol/l).','Siydik anion oraliqi = Na⁺ + K⁺ − Cl⁻ (siydikda).','Bikarbonat defitsiti = 0,3 × vazn × |BE| (yoki 0,5 × vazn × (maqsad − HCO₃⁻)); birinchi bosqichda yarmi.','Xlor defitsiti = 0,2 × vazn × (100 − Cl⁻).','Toʻgʻrilangan Na⁺ = Na⁺ + 0,29 × (glyukoza − 5,5).','Yangi chastota = joriy chastota × PaCO₂ / maqsadli PaCO₂.','DKA da bikarbonat faqat pH < 7,0 da (ADA/EASD 2024 konsensusi).'];
+$('formulas').innerHTML=FM.map(f=>`<li>${f}</li>`).join('');
+let refDone=false;function buildRef(){if(refDone)return;refDone=true;$('refbox').innerHTML='<h2>Maʼlumotnoma: sabablar va tahlil bosqichlari</h2><ol class="steps"><li>pH: atsidemiya (&lt; 7,35) yoki alkalemiya (&gt; 7,45).</li><li>Asosiy buzilish: PaCO₂ va HCO₃⁻ qaysi tomonga oʻzgargan.</li><li>Kompensatsiya: kutilgan qiymat bilan solishtirish — mos kelmasa, ikkinchi buzilish bor.</li><li>Anion oraliq (albumin boʻyicha toʻgʻrilangan) — hatto pH normal boʻlsa ham.</li><li>Yuqori anion oraliqda — delta nisbat va osmolyar oraliq.</li><li>Normal anion oraliqda — siydik anion oraliqi; alkalozda — siydik Cl⁻.</li></ol>'+list('Yuqori anion oraliqli atsidoz (GOLDMARK)',HAG)+list('Normal anion oraliqli atsidoz',NAG)+list('Xlorga sezgir metabolik alkaloz',MALK_R)+list('Xlorga chidamli metabolik alkaloz',MALK_N)+list('Respirator atsidoz',RAC)+list('Respirator alkaloz',RALK);}
+load('dka');
+// ===== Savol-javob =====
+const FAQ=[
+ {k:['xulosa','nima uchun','bu bemor','почему','вывод','заключ','этого пациент','хулоса','нима учун'],q:'Bu bemorda xulosa qanday chiqarildi?',a:()=>'Dastur quyidagi tahlilni bajardi:\n'+last.split('\n\nKorreksiya:')[0].replace('FazliKIM tahlili\n','')+'\n\nHar bir qadam «Tahlil» panelida koʻrsatilgan: avval pH, keyin asosiy buzilish, kompensatsiya (kutilgan qiymat bilan solishtirish), anion oraliq va qoʻshimcha koʻrsatkichlar.'},
+ {k:['anion','oraliq','ag','анион','разрыв','интервал'],q:'Anion oraliq nima?',a:'Anion oraliq (AG) = Na⁺ − (Cl⁻ + HCO₃⁻). U qonda oʻlchanmaydigan kislotalar miqdorini koʻrsatadi. Norma 8–16 mmol/l. AG oshgan boʻlsa, qonga qoʻshimcha kislota qoʻshilgan (laktat, ketonlar, toksinlar, uremiya) — bu yuqori anion oraliqli atsidoz (GOLDMARK). AG normal boʻlib atsidoz boʻlsa, HCO₃⁻ yoʻqotilgan yoki Cl⁻ ortiqcha (diareya, 0,9% NaCl).'},
+ {k:['albumin','toʻgʻrilan','to\'g\'rilan','альбумин','корр'],q:'Nima uchun AG albumin boʻyicha toʻgʻrilanadi?',a:'Albumin manfiy zaryadli oqsil va anion oraliqning katta qismini tashkil qiladi. Gipoalbuminemiyada AG past chiqadi va yuqori anion oraliqli atsidozni yashiradi. Toʻgʻrilash: AG + 0,25 × (40 − albumin g/l). Masalan, albumin 20 g/l boʻlsa, AG ga 5 qoʻshiladi.'},
+ {k:['winter','kutilgan','kompensatsiya','винтер','компенсац'],q:'Winter formulasi nima?',a:'Metabolik atsidozda oʻpka CO₂ ni koʻproq chiqarib pH ni ushlab turadi. Kutilgan PaCO₂ = 1,5 × HCO₃⁻ + 8 ± 2. Haqiqiy PaCO₂ shu oraliqda boʻlsa — kompensatsiya mos; yuqori boʻlsa — respirator atsidoz qoʻshilgan (yoki nisbiy); past boʻlsa — respirator alkaloz qoʻshilgan.'},
+ {k:['nisbiy','yetarli emas','относит','недостат'],q:'Nisbiy respirator atsidoz nima?',a:'PaCO₂ normadan (35–45) past boʻlsa ham, metabolik atsidozda kutilgan qiymatdan (Winter) yuqori boʻlsa — oʻpka CO₂ ni yetarlicha chiqarmayapti. Bu nafas mushaklari charchashi, sedatsiya yoki oʻpka patologiyasi belgisi. Masalan, HCO₃⁻ 6,5 da kutilgan PaCO₂ 15,8–19,8; haqiqiy 22 — nisbiy respirator atsidoz.'},
+ {k:['chegaraviy','пограни'],q:'«Chegaraviy» belgisi nimani bildiradi?',a:'Haqiqiy qiymat kutilgan oraliqdan 3 mm sim. ust. gacha chetlashgan. Bu oʻlchov xatosi yoki boshlanayotgan buzilish boʻlishi mumkin: xulosani qon gazini qayta tekshirib, dinamikada tasdiqlang.'},
+ {k:['delta','дельта','nisbat'],q:'Delta nisbat nima?',a:'Delta nisbat = (AG − 12) / (24 − HCO₃⁻). Yuqori anion oraliqli atsidozda ikkinchi metabolik buzilishni topadi: < 0,4 — giperxloremik atsidoz; 0,4–0,8 — ikkala turdagi atsidoz; 0,8–2 — sof yuqori AG atsidoz; > 2 — qoʻshimcha metabolik alkaloz yoki surunkali respirator atsidoz.'},
+ {k:['osmolyar','osmol','осмол'],q:'Osmolyar oraliq nima uchun kerak?',a:'Osmolyar oraliq = oʻlchangan osmolyallik − (2 × Na⁺ + glyukoza + mochevina). Norma < 10. Oshgan boʻlsa, qonda oʻlchanmagan osmotik faol modda bor: metanol, etilenglikol, etanol. Yuqori AG atsidoz + osmolyar oraliq oshishi — zaharli spirtlar ehtimoli.'},
+ {k:['bikarbonat','soda','бикарбонат','сода','nahco3'],q:'Bikarbonat qachon beriladi?',a:'Asosiy sababni davolash birinchi oʻrinda. Bikarbonat odatda pH < 7,15 da (yoki HCO₃⁻ < 10), ayniqsa giperxloremik atsidozda koʻrib chiqiladi. Diabetik ketoatsidozda faqat pH < 7,0 da (2024 konsensusi), laktat atsidozda muntazam tavsiya etilmaydi. Respirator atsidoz boʻlsa, avval ventilyatsiyani tuzatish kerak, aks holda hosil boʻlgan CO₂ chiqmaydi. Doza: 0,3 × vazn × |BE|, birinchi bosqichda yarmi.'},
+ {k:['ketoatsidoz','dka','кетоацидоз','диабет','insulin','инсулин'],q:'Diabetik ketoatsidozda nima qilinadi?',a:'Infuziya (kattalarda birinchi soatda 1–1,5 l kristalloid), insulin 0,1 TB/kg/soat, kaliyni nazorat qilish: K⁺ < 3,5 boʻlsa avval kaliy, keyin insulin. Bikarbonat faqat pH < 7,0 da. Har 1–2 soatda glyukoza va K⁺, har 4 soatda qon gazi va ketonlar.'},
+ {k:['laktat','лактат','sepsis','сепсис','shok','шок'],q:'Laktat atsidozda nima qilinadi?',a:'Laktat > 2 — gipoperfuziya yoki metabolik sabab, > 4 — ogʻir. Davolash — sababni bartaraf etish: infuziya, vazopressorlar (OAB ≥ 65), sepsisda 1 soat ichida antibiotik, oʻchoqni sanatsiya. Bikarbonat laktatni kamaytirmaydi va muntazam tavsiya etilmaydi.'},
+ {k:['giperxlorem','nacl','fiziolog','гиперхлор','хлор'],q:'Giperxloremik atsidoz nima?',a:'Normal anion oraliqli atsidoz: Cl⁻ oshgan, HCO₃⁻ kamaygan. Sabablari: koʻp miqdorda 0,9% NaCl, diareya, buyrak kanalchalari atsidozi. Davolash: balanslangan eritmalarga (Ringer laktat, Plazmalit) oʻtish, yoʻqotishni toʻldirish.'},
+ {k:['alkaloz','qusish','siydik','алкалоз','рвота','моча'],q:'Metabolik alkalozda siydik Cl⁻ nimani koʻrsatadi?',a:'Siydik Cl⁻ < 20 mmol/l — xlorga sezgir alkaloz (qusish, meʼda zondi, oldingi diuretiklar): 0,9% NaCl va KCl bilan tuzaladi. Siydik Cl⁻ > 20 — xlorga chidamli (mineralokortikoid ortiqchaligi, hozirgi diuretiklar, ogʻir gipokaliyemiya): NaCl yordam bermaydi, sababni davolash kerak.'},
+ {k:['oʻtkir','surunkali','o\'tkir','острый','хронич'],q:'Oʻtkir va surunkali respirator buzilish qanday farqlanadi?',a:'Buyrak HCO₃⁻ ni 3–5 kunda moslaydi. Respirator atsidozda har 10 mm PaCO₂ oshishiga HCO₃⁻ oʻtkirda +1, surunkalida +3,5 oshadi. Respirator alkalozda har 10 mm tushishiga oʻtkirda −2, surunkalida −5. HCO₃⁻ shu qiymatlardan chetlashsa — qoʻshimcha metabolik buzilish bor.'},
+ {k:['be','asos','base','избыток','дефицит основ'],q:'BE nima?',a:'Asos ortiqchasi (BE) — qonni pH 7,40 ga keltirish uchun kerak boʻlgan kislota yoki asos miqdori (PaCO₂ 40 da). Norma −3…+3. Manfiy BE — metabolik atsidoz, musbat — metabolik alkaloz. Bikarbonat dozasini hisoblashda ishlatiladi: 0,3 × vazn × |BE|.'},
+ {k:['kpa','birlik','mmhg','единиц','кпа'],q:'PaCO₂ kPa da boʻlsa nima qilaman?',a:'«PaCO₂ birligi» maydonidan kPa ni tanlang — dastur avtomatik aylantiradi: 1 kPa = 7,5 mm sim. ust. Normasi 4,7–6,0 kPa.'},
+ {k:['suv','chastota','ventilyat','ивл','частот'],q:'SUV da chastota qanday hisoblanadi?',a:'Daqiqalik ventilyatsiya PaCO₂ ga teskari proporsional: yangi chastota = joriy chastota × haqiqiy PaCO₂ / maqsadli PaCO₂. Metabolik atsidozda maqsad — Winter boʻyicha kutilgan PaCO₂; surunkali giperkapniyada PaCO₂ ni normaga tez tushirmaslik kerak.'},
+ {k:['kaliy','калий','k+','giperkaliy','gipokaliy'],q:'Atsidoz kaliyga qanday taʼsir qiladi?',a:'Atsidozda K⁺ hujayradan chiqadi va qonda oshadi; atsidoz tuzatilganda (bikarbonat, insulin) K⁺ hujayraga qaytib, qonda keskin tushadi. Shuning uchun DKA va bikarbonat berishda K⁺ ni har 1–2 soatda nazorat qilish kerak. Alkaloz esa gipokaliyemiyani kuchaytiradi.'}
+];
+const QH=[];let QS=null,QBusy=false,QCtl=null;
+function faqFind(q){const t=' '+q.toLowerCase().replace(/[.,!?;:()«»"]/g,' ')+' ';const hit=k=>k.length<=3?t.includes(' '+k+' '):t.includes(k);return FAQ.map(f=>({f,s:f.k.reduce((a,k)=>a+(hit(k)?k.length:0),0)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.f)}
+function qaAdd(role,text){const d=document.createElement('div');d.className='qm '+role;const p=document.createElement('p');p.textContent=text;d.appendChild(p);$('qlog').appendChild(d);d.scrollIntoView({block:'nearest',behavior:'smooth'});return p}
+function ctxText(){const v=IDS.map(i=>{const e=$(i);if(!e||e.value==='')return null;const l=e.closest('label');const n=l?l.childNodes[0].textContent.trim().replace(/\s+/g,' '):i;return `${n} ${e.value}`}).filter(Boolean).join('; ');return 'Kiritilgan maʼlumotlar: '+v+'\n\nDastur natijasi:\n'+last}
+async function ask(q){
+ q=q.trim();if(!q||QBusy)return;qaAdd('u',q);$('qin').value='';
+ if(QS){
+  QBusy=true;$('qgo').disabled=true;const out=qaAdd('a','Oʻylayapman…');
+  const sys='Sen FazliKIM dasturining yordamchisisan. Foydalanuvchi — reanimatolog shifokor yoki talaba. Kislota-ishqor muvozanati, dastur natijalari va formulalar boʻyicha savollarga aniq, qisqa va tushunarli javob ber. Savol qaysi tilda va yozuvda boʻlsa (oʻzbek lotin, oʻzbek kirill yoki rus), shu tilda javob ber. Javob 3–8 gapdan oshmasin; kerak boʻlsa hisobni raqamlar bilan koʻrsat. Quyidagi joriy tahlil va formulalarga tayan; maʼlumot yetishmasa yoki bilmasang, buni ochiq ayt, oʻylab topma. Davolash boʻyicha javobda yakuniy qarorni shifokor qabul qilishini qisqa eslat. Markdown belgilarisiz oddiy matn yoz.\n\nFormulalar: '+FM.join(' ')+'\n\n'+ctxText();
+  const msgs=[];(QH.length>6?[QH[0],QH[1],...QH.slice(-4)]:QH).forEach(m=>msgs.push(m));msgs.push({role:'user',content:(QH.length?'Yangilangan '+ctxText()+'\n\nSavol: ':'')+q});
+  if(!QH.length)msgs[0]={role:'user',content:sys+'\n\nSavol: '+q};
+  QCtl=new AbortController();
+  try{const r=await QS(msgs,{signal:QCtl.signal,cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;QH.push({role:'user',content:msgs[msgs.length-1].content},{role:'assistant',content:r.text})}
+  catch(e){const c=e&&e.code;if(c==='not_granted'){QS=null;$('qmode').textContent='Sunʼiy intellekt ruxsat berilmagan — ichki maʼlumotnomadan javob beriladi.';out.textContent='';faqAnswer(q,out)}else if(c==='rate_limited')out.textContent='Soʻrovlar juda koʻp. Bir daqiqadan keyin qayta urinib koʻring.';else out.textContent=(e&&e.text)||'Javob olib boʻlmadi. Qayta urinib koʻring.'}
+  finally{QBusy=false;$('qgo').disabled=false}
+ }else{faqAnswer(q,qaAdd('a',''))}
+}
+function faqAnswer(q,el){const f=faqFind(q);el.textContent=f.length?f.map(x=>x.q+'\n'+(typeof x.a==='function'?x.a():x.a)).join('\n\n'):'Bu savolga ichki maʼlumotnomada tayyor javob topilmadi. Savolni boshqacha yozing (masalan: «anion oraliq», «bikarbonat», «Winter») yoki «Maʼlumotnoma» boʻlimini koʻring.'}
+$('qform').addEventListener('submit',e=>{e.preventDefault();ask($('qin').value)});
+$('qchips').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(b)ask(b.dataset.q)});
+$('t-qa').addEventListener('click',()=>{view('an');setTimeout(()=>$('qa').scrollIntoView({behavior:'smooth'}),50)});
+(async()=>{try{if(window.claude&&typeof claude.use==='function'){const s=await claude.use('sample');if(s){QS=s;$('qmode').textContent='Javoblarni sunʼiy intellekt beradi va joriy tahlilni hisobga oladi. Javob maslahat xarakterida.';return}}}catch(e){}
+ $('qmode').textContent='Javoblar dastur ichidagi maʼlumotnomadan beriladi (18 ta mavzu).'})();
+
+// ===== Rasmdan oʻqish =====
+let IMG=null,ISmp=null;
+const IMAP={po2:'po2',fio2:'fio2',ph:'ph',pco2:'pc',hco3:'hco3',be:'be',na:'na',k:'k',cl:'cl',lac:'lac',glu:'glu',alb:'alb',ica:'ica',urea:'urea',osm:'osm',ket:'ket'};
+const LBL={po2:'PaO₂',fio2:'FiO₂',ph:'pH',pc:'PaCO₂',hco3:'HCO₃⁻',be:'BE',na:'Na⁺',k:'K⁺',cl:'Cl⁻',lac:'Laktat',glu:'Glyukoza',alb:'Albumin',ica:'Ca²⁺',urea:'Mochevina',osm:'Osmolyallik',ket:'Ketonlar'};
+function istat(t,cls){const e=$('istat');e.textContent=t;e.className='note '+(cls||'')}
+$('ifile').addEventListener('change',()=>{const f=$('ifile').files[0];if(!f)return;IMG=f;const u=URL.createObjectURL(f);$('iprev').src=u;$('iprev').hidden=false;$('iread').disabled=!ISmp;istat(ISmp?'Rasm tanlandi. «Rasmni oʻqish» tugmasini bosing.':'Rasm tanlandi, lekin oʻqish faqat Claude ichida ishlaydi.')});
+$('iread').addEventListener('click',async()=>{
+ if(!IMG||!ISmp)return;$('iread').disabled=true;istat('Rasm oʻqilmoqda… (10–40 soniya)');
+ const prompt='Rasmda qon gazi va elektrolit analizatorining (KShS, kislota-ishqor holati) natijasi bor. Undan qiymatlarni aniq oʻqib, FAQAT bitta JSON obyekt qaytar, boshqa matnsiz. Kalitlar: ph, pco2, pco2_unit ("mmHg" yoki "kPa"), hco3 (haqiqiy bikarbonat: HCO3-, cHCO3-(P), HCO3act; standart bikarbonat SBC ni emas), be (BE(ecf) yoki BE(B), ABE), na, k, cl, lac, lac_unit ("mmol/L" yoki "mg/dL"), glu, glu_unit ("mmol/L" yoki "mg/dL"), alb, alb_unit ("g/L" yoki "g/dL"), ica (ionlangan kalsiy, mmol/L), urea (mmol/L), osm, ket, po2 (mmHg; kPa boʻlsa mmHg ga aylantir ×7,5), fio2 (rasmda boʻlsa; 0,35 yoki 35), device (analizator nomi, boʻlsa), notes (oʻqishda shubhali joylar, qisqa, oʻzbek tilida). Rasmda yoʻq yoki aniq oʻqib boʻlmaydigan qiymatga null qoʻy — taxmin qilma. Natija oʻlchov chegarasidan tashqari boʻlsa (masalan >140 yoki <0.5), qiymatni belgisi bilan satr qilib yoz: ">140". Faqat bemorning oʻlchangan qiymatlari, normalar oraligʻini emas. Agar harorat boʻyicha toʻgʻrilangan va toʻgʻrilanmagan qiymatlar boʻlsa, 37°C dagisini ol. Misol: {"ph":7.31,"pco2":38,"pco2_unit":"mmHg","hco3":18.9,"be":-6.4,"na":138,"k":4.2,"cl":104,"lac":2.1,"lac_unit":"mmol/L","glu":7.5,"glu_unit":"mmol/L","alb":null,"alb_unit":null,"ica":1.12,"urea":null,"osm":null,"ket":null,"device":"ABL800","notes":""}';
+ try{
+  const r=await ISmp.json(prompt,{images:[IMG],cache:false});
+  if(!r||typeof r!=='object')throw{code:'invalid_json'};
+  ['po2','fio2','ph','pc','hco3','be','na','k','cl','alb','lac','glu','urea','ket','osm','ica','una','uk','ucl'].forEach(i=>{$(i).value=''});
+  const got=[];document.querySelectorAll('.fromimg').forEach(e=>e.classList.remove('fromimg'));
+  const put=(id,v,pre)=>{if(v==null||v===''||!isFinite(Number(v)))return;let x=Number(v);$(id).value=(pre||'')+String(Math.round(x*1000)/1000);$(id).classList.add('fromimg');got.push(LBL[id]+' '+$(id).value)};
+  if(r.pco2_unit&&/kpa/i.test(String(r.pco2_unit)))$('pcu').value='kpa';else if(r.pco2!=null)$('pcu').value='mm';
+  for(const[k,id] of Object.entries(IMAP)){let v=r[k];if(v==null)continue;let pre='';if(typeof v==='string'){const mm=v.trim().match(/^([<>])=?\s*(.*)$/);if(mm){pre=mm[1];v=mm[2]}v=String(v).replace(',','.')}v=Number(v);
+   if(k==='glu'&&/mg/i.test(String(r.glu_unit||'')))v=v/18;if(k==='lac'&&/mg/i.test(String(r.lac_unit||'')))v=v/9.01;if(k==='alb'&&/dl/i.test(String(r.alb_unit||'')))v=v*10;put(id,v,pre)}
+  calc();
+  istat(got.length?'Rasmdan oʻqildi'+(r.device?' ('+String(r.device).slice(0,40)+')':'')+': '+got.join(', ')+'. Oldingi laborator qiymatlar tozalandi. Sariq ramkali maydonlarni asl natija bilan solishtirib tekshiring; vazn va boshqa maʼlumotlarni oʻzingiz kiriting.'+(r.notes?' Izoh: '+String(r.notes).slice(0,300):''):'Rasmdan qiymat topilmadi. Rasm aniqroq boʻlsin yoki qiymatlarni qoʻlda kiriting.',got.length?'okm':'badm');
+ }catch(e){const c=e&&e.code;istat(c==='not_granted'?'Claude ga ruxsat berilmadi: qiymatlarni qoʻlda kiriting.':c==='image_rejected'?'Rasm qabul qilinmadi (format yoki hajm). JPEG yoki PNG tanlang.':c==='rate_limited'?'Soʻrovlar koʻp: bir daqiqadan keyin urinib koʻring.':c==='invalid_json'?'Rasmdan maʼlumotni ajratib boʻlmadi. Rasmni aniqroq oling va qayta urinib koʻring.':'Rasmni oʻqib boʻlmadi. Qayta urinib koʻring yoki qoʻlda kiriting.','badm')}
+ finally{$('iread').disabled=false}
+});
+$('f').addEventListener('input',e=>{if(e.target.classList)e.target.classList.remove('fromimg')});
+(async()=>{try{if(window.claude&&typeof claude.use==='function'){const s=await claude.use('sample');if(s){const lim=await s.limits().catch(()=>null);if(lim&&lim.images){ISmp=s;$('ifile').accept=lim.images.mediaTypes.join(',');istat('Analizator chop etgan natija yoki ekran rasmini tanlang (telefonda — kamera bilan suratga oling).');return}}}}catch(e){}
+ istat('Rasmdan oʻqish faqat dastur Claude ichida ochilganda ishlaydi. Hozir qiymatlarni qoʻlda kiriting.');document.querySelector('.iup').hidden=true})();
+
+}
+
+</script>
+<script>
+const B32='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function b32enc(u8){let bits=0,val=0,out='';for(const b of u8){val=(val<<8)|b;bits+=8;while(bits>=5){out+=B32[(val>>>(bits-5))&31];bits-=5}}if(bits>0)out+=B32[(val<<(5-bits))&31];return out}
+function b32dec(s){s=s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'');let bits=0,val=0;const out=[];for(const c of s){const i=B32.indexOf(c);if(i<0)continue;val=((val<<5)|i)&0xffff;bits+=5;if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8}}return new Uint8Array(out)}
+function normDev(s){return s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'')}
+function grp(s,n){return s.match(new RegExp('.{1,'+n+'}','g')).join('-')}
+const MSG=d=>new TextEncoder().encode('FazliKIM:'+normDev(d));
+{const AUTH_TG='https://t.me/fazli_doctor',AUTH_TXT='Muallif: Toʻrayev F.S., Telegram: @fazli_doctor. Xabar matni avtomatik toʻlmasa, qurilma kodini nusxalab yuboring.';
+const PUB={"kty": "EC", "crv": "P-256", "x": "RWHN-r1xiAVkImlJVP9ekbgsA8u2kErPeJEGWR98oDQ", "y": "vJDbqpV5BNGJFkmR2LNLMtuU2nWHXYru2SCN6Zfx7cQ"};
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let dev=ls.get('fk_dev');if(!dev){const r=new Uint8Array(7);crypto.getRandomValues(r);dev=b32enc(r).slice(0,10);ls.set('fk_dev',dev)}
+const G=document.getElementById('gate'),$g=i=>document.getElementById(i);
+async function check(code){try{if(!crypto.subtle)return false;const sig=b32dec(code);if(sig.length<64)return false;const key=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig.slice(0,64),MSG(dev))}catch(e){return false}}
+function unlock(){G.hidden=true;document.body.classList.remove('locked')}
+$g('gdev').textContent=grp(dev,5);$g('gauth').textContent=AUTH_TXT;
+const upd=()=>{const t='FazliKIM dasturini faollashtirish soʻrovi.\nQurilma kodi: '+grp(dev,5)+'\n'+($g('gname').value.trim()?'Ism: '+$g('gname').value.trim():'');$g('gtg').href=AUTH_TG+'?text='+encodeURIComponent(t)};upd();$g('gname').addEventListener('input',upd);
+$g('gcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(grp(dev,5));$g('gcopy').textContent='Nusxalandi'}catch(e){$g('gcopy').textContent='Qoʻlda belgilang'}});
+$g('gok').addEventListener('click',async()=>{const c=$g('gact').value;if(!c.trim())return;$g('gst').className='gnote';$g('gst').textContent='Tekshirilmoqda…';
+ if(await check(c)){ls.set('fk_act',b32enc(b32dec(c).slice(0,64)));$g('gst').className='gnote ok';$g('gst').textContent='Faollashtirildi.';setTimeout(unlock,500)}
+ else{$g('gst').className='gnote bad';$g('gst').textContent='Kod notoʻgʻri yoki boshqa qurilma uchun berilgan. Muallifdan bu qurilma kodi uchun yangi kod soʻrang.'}});
+(async()=>{const a=ls.get('fk_act');if(a&&await check(a))unlock();else document.body.classList.add('locked')})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});}
+
+</script>
+</body>
+</html>
