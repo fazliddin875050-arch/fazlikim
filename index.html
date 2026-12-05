@@ -143,7 +143,7 @@ body.locked{overflow:hidden}
 <p>Dastur muallif ruxsati bilan ishlaydi. Bu telefonda birinchi marta ochilganda bir martalik faollashtirish kerak — keyin dastur internetsiz ham ishlayveradi.</p>
 <div class="gstep"><b>1. Qurilma kodingiz</b><div class="gcode" id="gdev">…</div>
 <label>Ismingiz va ish joyingiz (soʻrov uchun)<input id="gname" type="text" placeholder="Masalan: Karimov A., 3-kurs talabasi"></label>
-<div class="btns"><a class="gbtn" id="gtg" href="#" target="_blank" rel="noopener">Telegram orqali soʻrov yuborish</a><button type="button" class="ghost" id="gcopy">Kodni nusxalash</button></div>
+<div class="btns"><a class="gbtn" id="gtg" href="#" target="_blank" rel="noopener">Bot orqali sotib olish</a><button type="button" class="ghost" id="gcopy">Kodni nusxalash</button></div>
 <p class="gnote" id="gauth"></p></div>
 <div class="gstep"><b>2. Muallif yuborgan faollashtirish kodi</b>
 <textarea id="gact" rows="3" placeholder="Kodni shu yerga qoʻying"></textarea>
@@ -517,7 +517,7 @@ function b32dec(s){s=s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').repl
 function normDev(s){return s.toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'')}
 function grp(s,n){return s.match(new RegExp('.{1,'+n+'}','g')).join('-')}
 const MSG=d=>new TextEncoder().encode('FazliKIM:'+normDev(d));
-{const AUTH_TG='https://t.me/fazli_doctor',AUTH_TXT='Muallif: Toʻrayev F.S., Telegram: @fazli_doctor. Xabar matni avtomatik toʻlmasa, qurilma kodini nusxalab yuboring.';
+{const AUTH_TG='https://t.me/FazliDasturBot',AUTH_TXT='Tugmani bosing: @FazliDasturBot ochiladi va qurilma kodingizni oʻzi oladi. Narxi 100 000 soʻm, 1 ta qurilma uchun. Toʻlov tasdiqlangach, bot faollashtirish kodini yuboradi. Savollar: @fazli_doctor.';
 const PUB={"kty": "EC", "crv": "P-256", "x": "RWHN-r1xiAVkImlJVP9ekbgsA8u2kErPeJEGWR98oDQ", "y": "vJDbqpV5BNGJFkmR2LNLMtuU2nWHXYru2SCN6Zfx7cQ"};
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 let dev=ls.get('fk_dev');if(!dev){const r=new Uint8Array(7);crypto.getRandomValues(r);dev=b32enc(r).slice(0,10);ls.set('fk_dev',dev)}
@@ -525,7 +525,7 @@ const G=document.getElementById('gate'),$g=i=>document.getElementById(i);
 async function check(code){try{if(!crypto.subtle)return false;const sig=b32dec(code);if(sig.length<64)return false;const key=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig.slice(0,64),MSG(dev))}catch(e){return false}}
 function unlock(){G.hidden=true;document.body.classList.remove('locked')}
 $g('gdev').textContent=grp(dev,5);$g('gauth').textContent=AUTH_TXT;
-const upd=()=>{const t='FazliKIM dasturini faollashtirish soʻrovi.\nQurilma kodi: '+grp(dev,5)+'\n'+($g('gname').value.trim()?'Ism: '+$g('gname').value.trim():'');$g('gtg').href=AUTH_TG+'?text='+encodeURIComponent(t)};upd();$g('gname').addEventListener('input',upd);
+$g('gtg').href=AUTH_TG+'?start=kim_'+normDev(dev);try{$g('gname').closest('label').style.display='none'}catch(e){}
 $g('gcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(grp(dev,5));$g('gcopy').textContent='Nusxalandi'}catch(e){$g('gcopy').textContent='Qoʻlda belgilang'}});
 $g('gok').addEventListener('click',async()=>{const c=$g('gact').value;if(!c.trim())return;$g('gst').className='gnote';$g('gst').textContent='Tekshirilmoqda…';
  if(await check(c)){ls.set('fk_act',b32enc(b32dec(c).slice(0,64)));$g('gst').className='gnote ok';$g('gst').textContent='Faollashtirildi.';setTimeout(unlock,500)}
